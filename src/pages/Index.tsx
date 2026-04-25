@@ -6,11 +6,8 @@ import Testimonials from '@/components/Testimonials';
 import Footer from '@/components/Footer';
 import FloatingParticles from '@/components/FloatingParticles';
 import WhatsAppWidget from '@/components/WhatsAppWidget';
-import { usePageTracking } from '@/hooks/use-page-tracking';
 
 const Index = () => {
-  usePageTracking();
-
   return (
     <div className="min-h-screen bg-background relative">
       <FloatingParticles />

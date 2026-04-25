@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { LogOut, Package, FolderOpen, Users, TrendingUp, Eye, Megaphone, Coins, LayoutDashboard, FileText, Star, Settings, Gift, GraduationCap, Zap, Menu, X, ChevronLeft, UserCog } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
+import { LogOut, Package, FolderOpen, Megaphone, Coins, LayoutDashboard, FileText, Star, Settings, Gift, GraduationCap, Zap, Menu, X, ChevronLeft, UserCog } from 'lucide-react';
 import ProductsManager from '@/components/admin/ProductsManager';
 import CategoriesManager from '@/components/admin/CategoriesManager';
 import { PopupManager } from '@/components/admin/PopupManager';
@@ -16,19 +14,11 @@ import DigitalPacksManager from '@/components/admin/DigitalPacksManager';
 import CoursesManager from '@/components/admin/CoursesManager';
 import LiveToolsManager from '@/components/admin/LiveToolsManager';
 import AccountManager from '@/components/admin/AccountManager';
+import AnalyticsManager from '@/components/admin/AnalyticsManager';
+import CouponsManager from '@/components/admin/CouponsManager';
 import { cn } from '@/lib/utils';
 
-interface DailyVisitors {
-  name: string;
-  visitors: number;
-}
-
-interface TopProduct {
-  name: string;
-  views: number;
-}
-
-type AdminSection = 'dashboard' | 'products' | 'packs' | 'courses' | 'categories' | 'currency' | 'popup' | 'pages' | 'reviews' | 'settings' | 'livetools' | 'account';
+type AdminSection = 'dashboard' | 'products' | 'packs' | 'courses' | 'categories' | 'currency' | 'popup' | 'pages' | 'reviews' | 'settings' | 'livetools' | 'coupons' | 'account';
 
 const navItems: { id: AdminSection; label: string; icon: React.ElementType }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -36,6 +26,7 @@ const navItems: { id: AdminSection; label: string; icon: React.ElementType }[] =
   { id: 'packs', label: 'Digital Packs', icon: Gift },
   { id: 'courses', label: 'Courses', icon: GraduationCap },
   { id: 'livetools', label: 'Live Tools', icon: Zap },
+  { id: 'coupons', label: 'Coupons', icon: Gift },
   { id: 'categories', label: 'Categories', icon: FolderOpen },
   { id: 'currency', label: 'Currency', icon: Coins },
   { id: 'popup', label: 'Popup', icon: Megaphone },
@@ -47,140 +38,9 @@ const navItems: { id: AdminSection; label: string; icon: React.ElementType }[] =
 
 const AdminDashboard = () => {
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
-  const [stats, setStats] = useState({ products: 0, categories: 0, activeProducts: 0, totalVisitors: 0, uniqueVisitors: 0 });
-  const [topProducts, setTopProducts] = useState<TopProduct[]>([]);
-  const [visitorData, setVisitorData] = useState<DailyVisitors[]>([]);
-  const [retentionData, setRetentionData] = useState<{ name: string; value: number; color: string }[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    fetchAllData();
-  }, []);
-
-  const fetchAllData = async () => {
-    await Promise.all([
-      fetchStats(),
-      fetchTopProducts(),
-      fetchVisitorData(),
-      fetchRetentionData(),
-    ]);
-  };
-
-  const fetchStats = async () => {
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    const [productsRes, categoriesRes, activeRes, viewsRes, uniqueRes] = await Promise.all([
-      supabase.from('products').select('id', { count: 'exact', head: true }),
-      supabase.from('categories').select('id', { count: 'exact', head: true }),
-      supabase.from('products').select('id', { count: 'exact', head: true }).eq('status', 'active'),
-      supabase.from('page_views').select('id', { count: 'exact', head: true }).gte('created_at', sevenDaysAgo.toISOString()),
-      supabase.from('page_views').select('visitor_id').gte('created_at', sevenDaysAgo.toISOString()),
-    ]);
-
-    const uniqueVisitors = uniqueRes.data ? new Set(uniqueRes.data.map(v => v.visitor_id)).size : 0;
-
-    setStats({
-      products: productsRes.count || 0,
-      categories: categoriesRes.count || 0,
-      activeProducts: activeRes.count || 0,
-      totalVisitors: viewsRes.count || 0,
-      uniqueVisitors,
-    });
-  };
-
-  const fetchTopProducts = async () => {
-    const { data } = await supabase
-      .from('page_views')
-      .select('product_id, products(name)')
-      .not('product_id', 'is', null);
-
-    if (data) {
-      const productCounts: Record<string, { name: string; count: number }> = {};
-      
-      data.forEach((view: any) => {
-        if (view.product_id && view.products?.name) {
-          if (!productCounts[view.product_id]) {
-            productCounts[view.product_id] = { name: view.products.name, count: 0 };
-          }
-          productCounts[view.product_id].count++;
-        }
-      });
-
-      const sorted = Object.values(productCounts)
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 5)
-        .map(p => ({
-          name: p.name.length > 12 ? p.name.substring(0, 12) + '...' : p.name,
-          views: p.count,
-        }));
-
-      setTopProducts(sorted);
-    }
-  };
-
-  const fetchVisitorData = async () => {
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const dailyData: DailyVisitors[] = [];
-
-    for (let i = 6; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const startOfDay = new Date(date.setHours(0, 0, 0, 0));
-      const endOfDay = new Date(date.setHours(23, 59, 59, 999));
-
-      const { count } = await supabase
-        .from('page_views')
-        .select('id', { count: 'exact', head: true })
-        .gte('created_at', startOfDay.toISOString())
-        .lte('created_at', endOfDay.toISOString());
-
-      dailyData.push({
-        name: days[startOfDay.getDay()],
-        visitors: count || 0,
-      });
-    }
-
-    setVisitorData(dailyData);
-  };
-
-  const fetchRetentionData = async () => {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const { data } = await supabase
-      .from('page_views')
-      .select('visitor_id, created_at')
-      .gte('created_at', thirtyDaysAgo.toISOString());
-
-    if (data) {
-      const visitorCounts: Record<string, number> = {};
-      
-      data.forEach(view => {
-        visitorCounts[view.visitor_id] = (visitorCounts[view.visitor_id] || 0) + 1;
-      });
-
-      let newVisitors = 0;
-      let returning = 0;
-      let loyal = 0;
-
-      Object.values(visitorCounts).forEach(count => {
-        if (count === 1) newVisitors++;
-        else if (count <= 5) returning++;
-        else loyal++;
-      });
-
-      const total = newVisitors + returning + loyal || 1;
-      
-      setRetentionData([
-        { name: 'New', value: Math.round((newVisitors / total) * 100), color: 'hsl(var(--primary))' },
-        { name: 'Returning', value: Math.round((returning / total) * 100), color: 'hsl(var(--accent))' },
-        { name: 'Loyal', value: Math.round((loyal / total) * 100), color: 'hsl(var(--muted-foreground))' },
-      ]);
-    }
-  };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -360,206 +220,29 @@ const AdminDashboard = () => {
 
           {/* Dashboard Section - Only graphs and stats */}
           {activeSection === 'dashboard' && (
-            <div className="space-y-6 animate-fade-in">
-              {/* Stats Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Products
-                    </CardTitle>
-                    <Package className="w-4 h-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{stats.products}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Categories
-                    </CardTitle>
-                    <FolderOpen className="w-4 h-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{stats.categories}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Page Views (7d)
-                    </CardTitle>
-                    <Eye className="w-4 h-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold text-primary">{stats.totalVisitors.toLocaleString()}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Unique Visitors
-                    </CardTitle>
-                    <Users className="w-4 h-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{stats.uniqueVisitors.toLocaleString()}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Active Products
-                    </CardTitle>
-                    <TrendingUp className="w-4 h-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{stats.activeProducts}</div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Charts Row */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                {/* Top Products Chart */}
-                <Card className="lg:col-span-1">
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Package className="w-4 h-4" />
-                      Top Products
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {topProducts.length > 0 ? (
-                      <ResponsiveContainer width="100%" height={200}>
-                        <BarChart data={topProducts} layout="vertical">
-                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                          <XAxis type="number" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
-                          <YAxis dataKey="name" type="category" width={80} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-                          <Tooltip 
-                            contentStyle={{ 
-                              backgroundColor: 'hsl(var(--card))', 
-                              border: '1px solid hsl(var(--border))',
-                              borderRadius: '8px'
-                            }}
-                          />
-                          <Bar dataKey="views" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    ) : (
-                      <p className="text-muted-foreground text-center py-8 text-sm">No product views yet</p>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Visitors Chart */}
-                <Card className="lg:col-span-1">
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Eye className="w-4 h-4" />
-                      Weekly Visitors
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={200}>
-                      <LineChart data={visitorData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis dataKey="name" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
-                        <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
-                        <Tooltip 
-                          contentStyle={{ 
-                            backgroundColor: 'hsl(var(--card))', 
-                            border: '1px solid hsl(var(--border))',
-                            borderRadius: '8px'
-                          }}
-                        />
-                        <Line 
-                          type="monotone" 
-                          dataKey="visitors" 
-                          stroke="hsl(var(--primary))" 
-                          strokeWidth={2}
-                          dot={{ fill: 'hsl(var(--primary))', strokeWidth: 2 }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                {/* Client Retention Chart */}
-                <Card className="lg:col-span-1">
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Users className="w-4 h-4" />
-                      Client Retention
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {retentionData.length > 0 && retentionData.some(d => d.value > 0) ? (
-                      <>
-                        <ResponsiveContainer width="100%" height={200}>
-                          <PieChart>
-                            <Pie
-                              data={retentionData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={50}
-                              outerRadius={80}
-                              paddingAngle={2}
-                              dataKey="value"
-                              label={({ name, value }) => value > 0 ? `${name}: ${value}%` : ''}
-                              labelLine={false}
-                            >
-                              {retentionData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            <Tooltip 
-                              contentStyle={{ 
-                                backgroundColor: 'hsl(var(--card))', 
-                                border: '1px solid hsl(var(--border))',
-                                borderRadius: '8px'
-                              }}
-                              formatter={(value) => [`${value}%`, 'Percentage']}
-                            />
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="flex justify-center gap-4 mt-2">
-                          {retentionData.map((item) => (
-                            <div key={item.name} className="flex items-center gap-1 text-xs">
-                              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-                              <span className="text-muted-foreground">{item.name}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <p className="text-muted-foreground text-center py-8 text-sm">No visitor data yet</p>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
+            <div className="animate-fade-in">
+              <AnalyticsManager />
             </div>
           )}
 
           {/* Products Section */}
           {activeSection === 'products' && (
             <div className="animate-fade-in">
-              <ProductsManager onUpdate={fetchAllData} />
+              <ProductsManager onUpdate={() => undefined} />
             </div>
           )}
 
           {/* Digital Packs Section */}
           {activeSection === 'packs' && (
             <div className="animate-fade-in">
-              <DigitalPacksManager onUpdate={fetchAllData} />
+              <DigitalPacksManager onUpdate={() => undefined} />
             </div>
           )}
 
           {/* Courses Section */}
           {activeSection === 'courses' && (
             <div className="animate-fade-in">
-              <CoursesManager onUpdate={fetchAllData} />
+              <CoursesManager onUpdate={() => undefined} />
             </div>
           )}
 
@@ -570,10 +253,17 @@ const AdminDashboard = () => {
             </div>
           )}
 
+          {/* Coupons Section */}
+          {activeSection === 'coupons' && (
+            <div className="animate-fade-in">
+              <CouponsManager />
+            </div>
+          )}
+
           {/* Categories Section */}
           {activeSection === 'categories' && (
             <div className="animate-fade-in">
-              <CategoriesManager onUpdate={fetchAllData} />
+              <CategoriesManager onUpdate={() => undefined} />
             </div>
           )}
 

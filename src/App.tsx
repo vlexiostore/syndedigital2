@@ -14,6 +14,7 @@ import ProtectedAdminRoute from "@/components/ProtectedAdminRoute";
 import { AnnouncementPopup } from "@/components/AnnouncementPopup";
 import PageGuard from "@/components/PageGuard";
 import MobileBottomNav from "@/components/MobileBottomNav";
+import RouteAnalyticsTracker from "@/components/RouteAnalyticsTracker";
 import Index from "./pages/Index";
 import Tools from "./pages/Tools";
 import Packs from "./pages/Packs";
@@ -104,6 +105,7 @@ const AppContent = () => {
   return (
     <PageTransitionProvider>
       <div className="animate-fade-in pb-20 lg:pb-0">
+        <RouteAnalyticsTracker />
         <PageTransition />
         <SearchResults />
         <AnnouncementPopup />

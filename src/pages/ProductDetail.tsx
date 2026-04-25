@@ -22,6 +22,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useSiteSettings } from '@/hooks/use-site-settings';
 import ProductRecommendations from '@/components/ProductRecommendations';
+import CouponRedeemDialog, { type AppliedCouponState } from '@/components/CouponRedeemDialog';
+import { calculateDiscountedPrice } from '@/hooks/use-coupons';
 interface ProductPlan {
   id: string;
   name: string;
@@ -64,6 +66,7 @@ const ProductDetail = () => {
   const [features, setFeatures] = useState<ProductFeature[]>([]);
   const [faqs, setFaqs] = useState<ProductFAQ[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<ProductPlan | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCouponState | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     if (slug) {
@@ -125,8 +128,13 @@ const ProductDetail = () => {
     
     const baseMessage = product.whatsapp_message || `Hi! I'm interested in purchasing ${product.name}. Please share the details and payment options.`;
     const currencyInfo = selectedCurrency ? ` (Currency: ${selectedCurrency.currency_code})` : '';
+    const finalPlanPrice = plan && appliedCoupon
+      ? calculateDiscountedPrice(plan.discounted_price, appliedCoupon.discountPercent)
+      : plan?.discounted_price;
     const planText = plan 
-      ? ` - Plan: ${plan.name} (${formatPrice(plan.discounted_price)}/${plan.period})${currencyInfo}`
+      ? ` - Plan: ${plan.name} (${formatPrice(finalPlanPrice ?? plan.discounted_price)}/${plan.period})${currencyInfo}${
+          appliedCoupon ? ` - Coupon: ${appliedCoupon.code} (${appliedCoupon.discountPercent}% off)` : ''
+        }`
       : currencyInfo;
     const message = `${baseMessage}${planText}`;
     // Use proper encoding for WhatsApp URL
@@ -190,6 +198,8 @@ const ProductDetail = () => {
       </div>
     );
   }
+
+  const couponOrderAmount = selectedPlan?.discounted_price ?? plans[0]?.discounted_price ?? product.price;
 
   return (
     <div className="min-h-screen bg-background">
@@ -275,6 +285,11 @@ const ProductDetail = () => {
               </h2>
               <div className="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
                 {plans.map((plan) => (
+                  (() => {
+                    const finalPrice = appliedCoupon
+                      ? calculateDiscountedPrice(plan.discounted_price, appliedCoupon.discountPercent)
+                      : plan.discounted_price;
+                    return (
                   <div 
                     key={plan.id}
                     className={`relative bg-card border rounded-2xl p-6 transition-all cursor-pointer ${
@@ -302,11 +317,14 @@ const ProductDetail = () => {
                     </div>
                     
                     <div className="flex items-baseline gap-1 mb-6">
-                      <span className="text-3xl font-bold text-primary">
-                        {formatPrice(plan.discounted_price)}
-                      </span>
+                      <span className="text-3xl font-bold text-primary">{formatPrice(finalPrice)}</span>
                       <span className="text-muted-foreground">/{plan.period}</span>
                     </div>
+                    {appliedCoupon && (
+                      <p className="text-xs text-green-500 mb-4">
+                        Coupon {appliedCoupon.code} applied ({appliedCoupon.discountPercent}% off)
+                      </p>
+                    )}
                     
                     <a href={generateWhatsAppLink(plan)} target="_blank" rel="noopener noreferrer">
                       <Button 
@@ -318,6 +336,8 @@ const ProductDetail = () => {
                       </Button>
                     </a>
                   </div>
+                    );
+                  })()
                 ))}
               </div>
             </section>
@@ -328,9 +348,14 @@ const ProductDetail = () => {
             <section className="mb-16 text-center">
               <div className="inline-block bg-card border border-border rounded-2xl p-8">
                 <p className="text-sm text-muted-foreground mb-2">Starting from</p>
-                <p className="text-4xl font-bold text-primary mb-4">
-                  {formatPrice(product.price)}
+                <p className="text-4xl font-bold text-primary mb-2">
+                  {formatPrice(appliedCoupon ? calculateDiscountedPrice(product.price, appliedCoupon.discountPercent) : product.price)}
                 </p>
+                {appliedCoupon && (
+                  <p className="text-xs text-green-500 mb-4">
+                    Coupon {appliedCoupon.code} applied ({appliedCoupon.discountPercent}% off)
+                  </p>
+                )}
                 <a href={generateWhatsAppLink()} target="_blank" rel="noopener noreferrer">
                   <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
                     <MessageCircle className="h-5 w-5" />
@@ -409,6 +434,14 @@ const ProductDetail = () => {
                 Order via WhatsApp
               </Button>
             </a>
+            <div className="mt-4 flex justify-center">
+              <CouponRedeemDialog
+                targetType="product"
+                targetId={product.id}
+                orderAmount={couponOrderAmount}
+                onApplied={setAppliedCoupon}
+              />
+            </div>
           </section>
         </div>
       </main>

@@ -19,19 +19,25 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { useSiteSettings } from '@/hooks/use-site-settings';
 import { useDigitalPack } from '@/hooks/use-digital-packs';
 import PackRecommendations from '@/components/PackRecommendations';
+import CouponRedeemDialog, { type AppliedCouponState } from '@/components/CouponRedeemDialog';
+import { calculateDiscountedPrice } from '@/hooks/use-coupons';
+import { useState } from 'react';
 
 const PackDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { formatPrice } = useCurrency();
   const { settings } = useSiteSettings();
   const { data: pack, isLoading } = useDigitalPack(id || '');
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCouponState | null>(null);
 
   const generateWhatsAppLink = () => {
     const whatsappNumber = settings.whatsapp_number?.replace(/\D/g, '') || '923147025402';
     if (!pack) return `https://wa.me/${whatsappNumber}`;
     
-    const message = pack.whatsapp_message || 
-      `Hi! I want to order ${pack.name}. Price: ${formatPrice(pack.price)}`;
+    const finalPrice = appliedCoupon ? calculateDiscountedPrice(pack.price, appliedCoupon.discountPercent) : pack.price;
+    const message = (pack.whatsapp_message || 
+      `Hi! I want to order ${pack.name}. Price: ${formatPrice(finalPrice)}`) +
+      (appliedCoupon ? ` Coupon: ${appliedCoupon.code} (${appliedCoupon.discountPercent}% off).` : '');
     const encodedMessage = encodeURIComponent(message).replace(/%20/g, '+');
     return `https://wa.me/${whatsappNumber}?text=${encodedMessage}`;
   };
@@ -196,10 +202,15 @@ const PackDetail = () => {
                 <div className="bg-card border border-border rounded-xl p-6 mb-6">
                   <div className="flex items-baseline gap-2 mb-2">
                     <span className="text-3xl font-bold text-primary">
-                      {formatPrice(pack.price)}
+                      {formatPrice(appliedCoupon ? calculateDiscountedPrice(pack.price, appliedCoupon.discountPercent) : pack.price)}
                     </span>
                     <span className="text-muted-foreground">one-time</span>
                   </div>
+                  {appliedCoupon && (
+                    <p className="text-xs text-green-500 mb-2">
+                      Coupon {appliedCoupon.code} applied ({appliedCoupon.discountPercent}% off)
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">
                     Lifetime access • No recurring charges
                   </p>
@@ -220,17 +231,25 @@ const PackDetail = () => {
                   </Button>
                 </a>
               ) : (
-                <a 
-                  href={generateWhatsAppLink()} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="block"
-                >
-                  <Button className="w-full gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
-                    <MessageCircle className="h-5 w-5" />
-                    Order Now via WhatsApp
-                  </Button>
-                </a>
+                <div className="space-y-3">
+                  <a 
+                    href={generateWhatsAppLink()} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <Button className="w-full gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
+                      <MessageCircle className="h-5 w-5" />
+                      Order Now via WhatsApp
+                    </Button>
+                  </a>
+                  <CouponRedeemDialog
+                    targetType="pack"
+                    targetId={pack.id}
+                    orderAmount={pack.price}
+                    onApplied={setAppliedCoupon}
+                  />
+                </div>
               )}
             </div>
           </div>

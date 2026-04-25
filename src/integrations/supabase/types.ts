@@ -94,6 +94,83 @@ export type Database = {
           },
         ]
       }
+      coupon_redemptions: {
+        Row: {
+          coupon_id: string
+          email: string
+          id: string
+          redeemed_at: string
+          target_id: string | null
+          target_type: string | null
+        }
+        Insert: {
+          coupon_id: string
+          email: string
+          id?: string
+          redeemed_at?: string
+          target_id?: string | null
+          target_type?: string | null
+        }
+        Update: {
+          coupon_id?: string
+          email?: string
+          id?: string
+          redeemed_at?: string
+          target_id?: string | null
+          target_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupon_redemptions_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coupons: {
+        Row: {
+          applies_to: string
+          code: string
+          created_at: string
+          created_by: string | null
+          discount_percent: number
+          expires_at: string
+          id: string
+          is_active: boolean
+          max_redemptions: number
+          min_order_amount: number
+          updated_at: string
+        }
+        Insert: {
+          applies_to?: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          discount_percent: number
+          expires_at: string
+          id?: string
+          is_active?: boolean
+          max_redemptions: number
+          min_order_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          applies_to?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          discount_percent?: number
+          expires_at?: string
+          id?: string
+          is_active?: boolean
+          max_redemptions?: number
+          min_order_amount?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       currency_rates: {
         Row: {
           created_at: string
@@ -182,6 +259,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      earnings_entries: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          currency: string
+          id: string
+          notes: string | null
+          product_id: string | null
+          product_type: string | null
+          sale_date: string
+          source: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          notes?: string | null
+          product_id?: string | null
+          product_type?: string | null
+          sale_date?: string
+          source?: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          notes?: string | null
+          product_id?: string | null
+          product_type?: string | null
+          sale_date?: string
+          source?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       live_tools: {
         Row: {
@@ -696,6 +815,25 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      redeem_coupon: {
+        Args: {
+          p_code: string
+          p_email: string
+          p_target_id?: string
+          p_target_type?: string
+          p_order_amount?: number
+        }
+        Returns: {
+          code: string
+          coupon_id: string
+          discount_percent: number
+          expires_at: string
+          max_redemptions: number
+          message: string
+          success: boolean
+          used_redemptions: number
+        }[]
       }
     }
     Enums: {

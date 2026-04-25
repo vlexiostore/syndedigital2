@@ -3,7 +3,6 @@ import Footer from '@/components/Footer';
 import FloatingParticles from '@/components/FloatingParticles';
 import WhatsAppWidget from '@/components/WhatsAppWidget';
 import AnimatedSection from '@/components/AnimatedSection';
-import { usePageTracking } from '@/hooks/use-page-tracking';
 import { usePageContent } from '@/hooks/use-page-content';
 import { 
   Shield, 
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react';
 
 const About = () => {
-  usePageTracking();
   const { getContent, loading } = usePageContent('about');
 
   const whyChooseUs = [

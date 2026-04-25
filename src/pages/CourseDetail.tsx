@@ -19,19 +19,25 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { useSiteSettings } from '@/hooks/use-site-settings';
 import { useCourse } from '@/hooks/use-courses';
 import CourseRecommendations from '@/components/CourseRecommendations';
+import CouponRedeemDialog, { type AppliedCouponState } from '@/components/CouponRedeemDialog';
+import { calculateDiscountedPrice } from '@/hooks/use-coupons';
+import { useState } from 'react';
 
 const CourseDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { formatPrice } = useCurrency();
   const { settings } = useSiteSettings();
   const { data: course, isLoading } = useCourse(id || '');
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCouponState | null>(null);
 
   const generateWhatsAppLink = () => {
     const whatsappNumber = settings.whatsapp_number?.replace(/\D/g, '') || '923147025402';
     if (!course) return `https://wa.me/${whatsappNumber}`;
     
-    const message = course.whatsapp_message || 
-      `Hi! I want to enroll in ${course.name}. Price: ${formatPrice(course.price)}`;
+    const finalPrice = appliedCoupon ? calculateDiscountedPrice(course.price, appliedCoupon.discountPercent) : course.price;
+    const message = (course.whatsapp_message || 
+      `Hi! I want to enroll in ${course.name}. Price: ${formatPrice(finalPrice)}`) +
+      (appliedCoupon ? ` Coupon: ${appliedCoupon.code} (${appliedCoupon.discountPercent}% off).` : '');
     const encodedMessage = encodeURIComponent(message).replace(/%20/g, '+');
     return `https://wa.me/${whatsappNumber}?text=${encodedMessage}`;
   };
@@ -196,10 +202,15 @@ const CourseDetail = () => {
                 <div className="bg-card border border-border rounded-xl p-6 mb-6">
                   <div className="flex items-baseline gap-2 mb-2">
                     <span className="text-3xl font-bold text-primary">
-                      {formatPrice(course.price)}
+                      {formatPrice(appliedCoupon ? calculateDiscountedPrice(course.price, appliedCoupon.discountPercent) : course.price)}
                     </span>
                     <span className="text-muted-foreground">one-time</span>
                   </div>
+                  {appliedCoupon && (
+                    <p className="text-xs text-green-500 mb-2">
+                      Coupon {appliedCoupon.code} applied ({appliedCoupon.discountPercent}% off)
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">
                     Lifetime access • No recurring charges
                   </p>
@@ -220,17 +231,25 @@ const CourseDetail = () => {
                   </Button>
                 </a>
               ) : (
-                <a 
-                  href={generateWhatsAppLink()} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="block"
-                >
-                  <Button className="w-full gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
-                    <MessageCircle className="h-5 w-5" />
-                    Enroll Now via WhatsApp
-                  </Button>
-                </a>
+                <div className="space-y-3">
+                  <a 
+                    href={generateWhatsAppLink()} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <Button className="w-full gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
+                      <MessageCircle className="h-5 w-5" />
+                      Enroll Now via WhatsApp
+                    </Button>
+                  </a>
+                  <CouponRedeemDialog
+                    targetType="course"
+                    targetId={course.id}
+                    orderAmount={course.price}
+                    onApplied={setAppliedCoupon}
+                  />
+                </div>
               )}
             </div>
           </div>

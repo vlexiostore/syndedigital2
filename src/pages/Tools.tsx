@@ -9,11 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProducts, useCategories } from '@/hooks/use-products';
-import { usePageTracking } from '@/hooks/use-page-tracking';
 import { Search, X } from 'lucide-react';
 
 const Tools = () => {
-  usePageTracking();
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const { products, loading: productsLoading } = useProducts();

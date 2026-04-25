@@ -38,15 +38,23 @@ export const usePageTracking = (productId?: string) => {
   }, [location.pathname, productId]);
 };
 
-export const trackProductView = async (productId: string) => {
+export const trackPageView = async (pagePath: string, productId?: string) => {
   try {
     await supabase.from('page_views').insert({
-      page_path: `/product/${productId}`,
-      product_id: productId,
+      page_path: pagePath,
+      product_id: productId || null,
       visitor_id: getVisitorId(),
       user_agent: navigator.userAgent,
       referrer: document.referrer || null,
     });
+  } catch (error) {
+    console.error('Failed to track page view:', error);
+  }
+};
+
+export const trackProductView = async (productId: string) => {
+  try {
+    await trackPageView(`/product/${productId}`, productId);
   } catch (error) {
     console.error('Failed to track product view:', error);
   }
